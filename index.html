@@ -151,6 +151,12 @@
       recordsCarousel.querySelector('[data-record-fallback]')?.remove();
       recordsCarousel.insertAdjacentHTML('beforeend',records.map(renderLocalRecord).join(''));
     }
+    document.addEventListener('toggle',event=>{
+      const details=event.target;
+      if(details instanceof HTMLDetailsElement && details.classList.contains('record-video') && !details.open){
+        details.querySelector('video')?.pause();
+      }
+    },true);
     const instagramRecords=Array.from(recordsCarousel.querySelectorAll('[data-record-date]'),card=>({
       date:card.dataset.recordDate,
       title:card.querySelector('h3').textContent,
