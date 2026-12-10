@@ -106,34 +106,32 @@
     const modal=document.querySelector('#modal'), title=document.querySelector('#modalTitle'), body=document.querySelector('#modalBody');
     const flyers=siteContent.flyers||[], records=siteContent.records||[], development=siteContent.developmentClasses||{};
     const agendaEvents=(siteContent.agenda||[]).reduce((map,item)=>{if(!item.date)return map;(map[item.date]||(map[item.date]=[])).push(item);return map;},{});
-    // A disponibilidade pública usa a mesma fonte do portal de reservas:
-    // giras ativas e publicadas no Supabase. Em caso de falha, não abre reservas.
-    const RESERVATION_SUPABASE_URL='https://emwnytvlbpgiwqswojze.supabase.co';
-    const RESERVATION_SUPABASE_KEY='sb_publishable_gKuJbxS6UBnsodjgdasDIQ_G2k_FL31';
+    const normalizeGira=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+    for(const events of Object.values(agendaEvents)){
+      for(const event of events.filter(item=>item.kind==='gira'))event.reservationsAvailable=false;
+    }
     try{
-      const publishedUrl=new URL('/rest/v1/giras',RESERVATION_SUPABASE_URL);
-      publishedUrl.searchParams.set('select','id,titulo,data_gira,ativa,status');
-      publishedUrl.searchParams.set('ativa','eq.true');
-      publishedUrl.searchParams.set('status','eq.publicada');
-      publishedUrl.searchParams.set('order','data_gira.asc');
-      const publishedResponse=await fetch(publishedUrl,{headers:{apikey:RESERVATION_SUPABASE_KEY,Accept:'application/json'},cache:'no-store'});
-      if(!publishedResponse.ok)throw new Error('Não foi possível consultar as giras publicadas');
-      const publishedGiras=await publishedResponse.json();
-      const normalizeGira=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-      for(const dateKey of Object.keys(agendaEvents)){
-        for(const event of agendaEvents[dateKey].filter(item=>item.kind==='gira'&&item.closed!==true)){
-          const match=(Array.isArray(publishedGiras)?publishedGiras:[]).find(gira=>{
-            const publishedDate=String(gira.data_gira||'').slice(0,10);
-            const siteName=normalizeGira(event.name),publishedName=normalizeGira(gira.titulo);
-            return publishedDate===dateKey&&(siteName===publishedName||siteName.includes(publishedName)||publishedName.includes(siteName));
-          });
-          event.reservationsAvailable=Boolean(match);
-          event.openToPublic=Boolean(match);
-          if(match)event.confirmationStatus='confirmed';
-        }
+      const response=await fetch('https://teu7vd-reservas-prod.dih-janssen-coelho.workers.dev/api/reservas/agenda',{cache:'no-store'});
+      if(!response.ok)throw new Error('Agenda de reservas indisponível');
+      const {giras}=await response.json();
+      if(!Array.isArray(giras))throw new Error('Agenda de reservas inválida');
+      for(const gira of giras){
+        const date=String(gira.data_gira||'');
+        const name=String(gira.titulo||'').trim();
+        const normalized=normalizeGira(name);
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!normalized)continue;
+        const events=agendaEvents[date]??(agendaEvents[date]=[]);
+        const event=events.find(item=>{
+          const current=normalizeGira(item.name);
+          return item.kind==='gira'&&Boolean(current)&&(current===normalized||current.includes(normalized)||normalized.includes(current));
+        });
+        if(event?.closed===true)continue;
+        const published={openToPublic:true,reservationsAvailable:gira.reservas_disponiveis===true,confirmationStatus:'confirmed'};
+        if(event)Object.assign(event,published);
+        else events.push({date,name,kind:'gira',closed:false,...published});
       }
     }catch(error){
-      console.warn('Disponibilidade das reservas não atualizada; mantendo agenda em modo seguro.',error);
+      console.warn('Disponibilidade das reservas não atualizada.',error);
     }
     document.querySelector('#flyerCarousel').innerHTML=flyers.map(flyer=>'<article class="slide" data-open="courses"><img src="'+escapeHTML(flyer.image)+'" alt="'+escapeHTML(flyer.alt||flyer.title)+'"><div class="caption">'+escapeHTML(flyer.caption||flyer.title)+'</div></article>').join('')+'<article class="slide agenda-slide" data-open="agenda"><div class="agenda-mini" id="agendaMiniCalendar" aria-label="Prévia do calendário de outubro de 2026"></div><div class="caption">Agenda Mensal</div></article>';
     function renderLocalRecord(record){
