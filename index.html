@@ -144,7 +144,43 @@
         : '<details class="record-video"><summary>Abrir vídeo</summary><div class="instagram-preview"><video controls preload="none" playsinline aria-label="'+title+'"><source src="'+media+'" type="video/mp4">Seu navegador não reproduz este vídeo.</video></div></details>';
       return '<article class="media-card event-record">'+badge+'<h3>'+title+'</h3>'+content+'</article>';
     }
+    let centralContents={cursos:[],galeria:[],parcerias:[]};
+    try {
+      const response=await fetch('https://teu7vd-central-admin-homolog.dih-janssen-coelho.workers.dev/homologacao/api/conteudos',{cache:'no-store',signal:AbortSignal.timeout(4000)});
+      if(response.ok){
+        const received=await response.json();
+        centralContents=Object.fromEntries(Object.keys(centralContents).map(key=>[key,Array.isArray(received?.[key])?received[key]:[]]));
+      }
+    }catch(error){
+      console.warn('Conteúdos da Central indisponíveis em homologação.',error);
+    }
+    function centralContentLink(value){
+      try{
+        const url=new URL(value);
+        return url.protocol==='https:'&&!url.username&&!url.password?url.href:'';
+      }catch{return '';}
+    }
+    function renderCentralContent(item){
+      const title=String(item.title??'').trim();
+      if(!title)return '';
+      const photo=centralContentLink(item.photo_url);
+      const video=centralContentLink(item.video_url);
+      const link=centralContentLink(item.link_url);
+      const directVideo=video&&/\.(mp4|webm|ogg)$/i.test(new URL(video).pathname);
+      return '<article class="media-card">'+(photo?'<img src="'+escapeHTML(photo)+'" alt="'+escapeHTML(title)+'" loading="lazy">':'')
+        +'<h3>'+escapeHTML(title)+'</h3>'+ (item.body?'<p>'+escapeHTML(item.body)+'</p>':'')
+        +(directVideo?'<video controls preload="metadata" src="'+escapeHTML(video)+'" aria-label="'+escapeHTML(title)+'"></video>'
+          :video?'<p><a href="'+escapeHTML(video)+'" target="_blank" rel="noopener noreferrer">Ver vídeo</a></p>':'')
+        +(link?'<p><a href="'+escapeHTML(link)+'" target="_blank" rel="noopener noreferrer">Saiba mais</a></p>':'')+'</article>';
+    }
+    if(centralContents.parcerias.length){
+      document.querySelector('footer').insertAdjacentHTML('beforebegin','<section class="section"><div class="wrap"><h2>Parcerias</h2><div class="cards">'+centralContents.parcerias.map(renderCentralContent).join('')+'</div></div></section>');
+    }
     const recordsCarousel=document.querySelector('#recordsCarousel');
+    if(centralContents.galeria.length){
+      recordsCarousel.querySelector('[data-record-fallback]')?.remove();
+      recordsCarousel.insertAdjacentHTML('beforeend',centralContents.galeria.map(renderCentralContent).join(''));
+    }
     if(records.length){
       recordsCarousel.querySelector('[data-record-fallback]')?.remove();
       recordsCarousel.insertAdjacentHTML('beforeend',records.map(renderLocalRecord).join(''));
@@ -302,7 +338,7 @@
     function openModal(which){
       if(which==='courses'){
         title.textContent='Cursos ministrados';
-        body.innerHTML='<div class="flyer-grid">'+flyers.map(flyer=>'<img src="'+escapeHTML(flyer.image)+'" alt="'+escapeHTML(flyer.alt||flyer.title)+'">').join('')+'</div>'+records.filter(record=>record.title.toLowerCase().includes('curso')).map(renderLocalRecord).join('');
+        body.innerHTML='<div class="flyer-grid">'+flyers.map(flyer=>'<img src="'+escapeHTML(flyer.image)+'" alt="'+escapeHTML(flyer.alt||flyer.title)+'">').join('')+'</div>'+records.filter(record=>record.title.toLowerCase().includes('curso')).map(renderLocalRecord).join('')+centralContents.cursos.map(renderCentralContent).join('');
       }
       if(which==='agenda'){title.textContent='Agenda mensal';body.innerHTML='<div class="agenda-calendar" id="modalAgendaCalendar"></div>';mountAgendaCalendar(body.querySelector('#modalAgendaCalendar'),new Date(new Date().getFullYear(),new Date().getMonth(),1));}
       if(which==='calendar'){
