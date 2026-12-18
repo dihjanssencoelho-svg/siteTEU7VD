@@ -1,0 +1,11 @@
+:root{--ink:#22252a;--muted:#62666d;--line:#e9e8e5;--purple:#8c2787;--shadow:0 16px 44px #20242c12;color-scheme:light}
+body{min-height:100vh;background:radial-gradient(ellipse at 50% 8%,#f8f5fc,#fff 65%);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.teu-topbar{background:#fff;border-bottom:1px solid var(--line)}
+.teu-topbar .bar{width:min(1160px,calc(100% - 32px));margin:auto;min-height:68px;height:auto;padding:10px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.teu-brand{display:flex;align-items:center;gap:12px;color:var(--ink)}
+.teu-brand img{width:48px;height:48px;object-fit:contain}
+.teu-topbar a,.teu-card a{color:var(--purple)}
+.teu-card{width:min(720px,calc(100% - 32px));margin:44px auto;padding:clamp(18px,5vw,36px);background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
+h1,h2{font-family:Georgia,serif;font-weight:500;letter-spacing:-.025em}
+:focus-visible{outline:3px solid var(--purple);outline-offset:3px}
+#nc-root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
